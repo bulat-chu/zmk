@@ -121,7 +121,7 @@ static int kscan_matrix_set_all_outputs(const struct device *dev, const int valu
     for (int i = 0; i < config->outputs.len; i++) {
         const struct gpio_dt_spec *gpio = &config->outputs.gpios[i].spec;
 
-        int err = gpio_pin_set_dt(gpio, value);
+        int err = gpio_pin_configure_dt(gpio, value ? GPIO_OUTPUT_ACTIVE : GPIO_OUTPUT_INACTIVE);
         if (err) {
             LOG_ERR("Failed to set output %i to %i: %i", i, value, err);
             return err;
@@ -219,15 +219,27 @@ static int kscan_matrix_read(const struct device *dev) {
     struct kscan_matrix_data *data = dev->data;
     const struct kscan_matrix_config *config = dev->config;
 
+    // Hi-Z all outputs so keys pressed in the same row cannot short two driven columns.
+    for (int i = 0; i < config->outputs.len; i++) {
+        int herr = gpio_pin_configure_dt(&config->outputs.gpios[i].spec, GPIO_INPUT);
+        if (herr) {
+            LOG_ERR("Failed to release output %i: %i", i, herr);
+            return herr;
+        }
+    }
+
     // Scan the matrix.
     for (int i = 0; i < config->outputs.len; i++) {
         const struct kscan_gpio *out_gpio = &config->outputs.gpios[i];
 
-        int err = gpio_pin_set_dt(&out_gpio->spec, 1);
+        int err = gpio_pin_configure_dt(&out_gpio->spec, GPIO_OUTPUT_ACTIVE);
         if (err) {
             LOG_ERR("Failed to set output %i active: %i", out_gpio->index, err);
             return err;
         }
+
+        // Даем фронту стабилизироваться на емкости шлейфа ThinkPad
+        k_busy_wait(50); 
 
 #if CONFIG_ZMK_KSCAN_MATRIX_WAIT_BEFORE_INPUTS > 0
         k_busy_wait(CONFIG_ZMK_KSCAN_MATRIX_WAIT_BEFORE_INPUTS);
@@ -248,11 +260,13 @@ static int kscan_matrix_read(const struct device *dev) {
                                 &config->debounce_config);
         }
 
-        err = gpio_pin_set_dt(&out_gpio->spec, 0);
+        err = gpio_pin_configure_dt(&out_gpio->spec, GPIO_INPUT);
         if (err) {
             LOG_ERR("Failed to set output %i inactive: %i", out_gpio->index, err);
             return err;
         }
+
+        k_busy_wait(30); 
 
 #if CONFIG_ZMK_KSCAN_MATRIX_WAIT_BETWEEN_OUTPUTS > 0
         k_busy_wait(CONFIG_ZMK_KSCAN_MATRIX_WAIT_BETWEEN_OUTPUTS);
