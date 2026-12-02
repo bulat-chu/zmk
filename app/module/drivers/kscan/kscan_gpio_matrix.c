@@ -239,7 +239,7 @@ static int kscan_matrix_read(const struct device *dev) {
         }
 
         // Даем фронту стабилизироваться на емкости шлейфа ThinkPad
-        k_busy_wait(50); 
+        k_busy_wait(10); 
 
 #if CONFIG_ZMK_KSCAN_MATRIX_WAIT_BEFORE_INPUTS > 0
         k_busy_wait(CONFIG_ZMK_KSCAN_MATRIX_WAIT_BEFORE_INPUTS);
@@ -266,7 +266,7 @@ static int kscan_matrix_read(const struct device *dev) {
             return err;
         }
 
-        k_busy_wait(30); 
+        k_busy_wait(10); 
 
 #if CONFIG_ZMK_KSCAN_MATRIX_WAIT_BETWEEN_OUTPUTS > 0
         k_busy_wait(CONFIG_ZMK_KSCAN_MATRIX_WAIT_BETWEEN_OUTPUTS);
